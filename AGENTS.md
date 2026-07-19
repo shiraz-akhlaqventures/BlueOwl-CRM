@@ -15,6 +15,7 @@ This document captures everything an LLM agent needs to work effectively in this
 - [Gotchas & Non-Obvious Details](#gotchas--non-obvious-details)
 - [Environment & Configuration](#environment--configuration)
 - [Migrations & Database](#migrations--database)
+- [WhatsApp Setup (2026 Meta Flow)](#whatsapp-setup-2026-meta-flow)
 
 <!-- ========================================================================= -->
 ## Project Overview
@@ -285,3 +286,44 @@ Key migrations:
 | 030 | AI knowledge | Knowledge base + pgvector |
 | 035 | Interactive messages | Button/list payload column |
 | 036 | Conversation dedup | Conversation contact deduplication |
+
+<!-- ========================================================================= -->
+## WhatsApp Setup (2026 Meta Flow)
+<!-- ========================================================================= -->
+
+> ⚠️ **Meta's console layout changes frequently.** Below are the critical patterns that ARE stable — the logic, not the UI labels. For the full step-by-step with troubleshooting, see **[docs/meta-whatsapp-setup.md](./docs/meta-whatsapp-setup.md)** and the cheat sheet at **[docs/SETUP-QUICKSTART.md](./docs/SETUP-QUICKSTART.md)**.
+
+### Credentials the app expects
+
+All entered through the dashboard (**Settings → WhatsApp**), NOT in `.env` files:
+
+| Field | Type | Source |
+|-------|------|--------|
+| Phone Number ID | Numeric | Meta App → WhatsApp |
+| WhatsApp Business Account ID (WABA) | Numeric | business.facebook.com → Settings → WhatsApp Accounts |
+| Permanent Access Token | String (starts `EA...`) | Created via **System User** in Business Settings |
+| Webhook Verify Token | You create it | Must match between CRM + Meta webhook config |
+| Two-step PIN | 6 digits | Set in WhatsApp Manager → Phone Numbers (production only) |
+
+### The #1 Gotcha: System User permissions
+
+The **System User** (in `business.facebook.com` → Settings → Users → System Users) must have **BOTH**:
+
+1. **Apps → [Your App]** → Full Control ✅
+2. **WhatsApp Accounts → [Production WABA]** → Full Control ✅
+
+Without #2, the API call fails with `"Object does not exist or cannot be loaded due to missing or expired permissions"`. Generate a **fresh token** after changing permissions.
+
+### Multiple WABAs
+
+It's normal to have several WABAs. Only one is production-ready (has a registered phone number). The Test WABA and any unverified ones should be ignored.
+
+### The complete flow (30 min)
+
+```
+1. Set ENCRYPTION_KEY + META_APP_SECRET env vars → redeploy
+2. Dashboard → Settings → WhatsApp → enter credentials → Save
+3. Meta App → WhatsApp → Configuration → set webhook URL + verify token
+4. Subscribe to "messages" webhook field
+5. Send a test message → ✅ inbox
+```
